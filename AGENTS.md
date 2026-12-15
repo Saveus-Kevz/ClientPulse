@@ -27,11 +27,11 @@ On Windows PowerShell `./mvnw` resolves to `mvnw.cmd` via `PATHEXT`, so the comm
 ## Security & Roles
 - Authentication: every request requires a JWT **except** `/api/auth/**`, `/error`, and the dev-only `/h2-console/**`. The filter chain is stateless (no sessions, no form login, no HTTP Basic), and 401/403 responses are JSON problem details.
 - New accounts are created with the `USER` role by default.
-- Role-based access control (**target design — not yet enforced**):
+- Role-based access control is **deferred**. This change ships a single default `USER` role; the JWT already carries a `ROLE_<role>` authority (see `JwtAuthenticationFilter`), so enforcement only needs `@PreAuthorize` once a customer-delete endpoint exists. Out of scope here per `openspec/changes/add-user-auth/proposal.md` and `design.md`.
     - `ADMIN` role has full access.
     - `USER` role can read and create/update, but CANNOT delete customers.
 
-  There are currently no `@PreAuthorize` annotations or role checks in `SecurityConfig`; access is authentication-only. When customer CRUD is added, enforce this rule with method security and cover both roles in tests.
+  There are currently no `@PreAuthorize` annotations or role checks in `SecurityConfig`; access is authentication-only, so both roles behave identically today. When customer CRUD is added, enforce this rule with method security and cover both roles in tests.
 
 ## Boundaries
 - Never modify `application.properties`, `application-dev.properties`, or `application-test.properties` without explicit permission.

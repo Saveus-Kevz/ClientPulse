@@ -1,7 +1,20 @@
 # ClientPulse
 
-A small CRM backend built with Spring Boot. ClientPulse provides JWT-based authentication,
-role-aware access control and a customer domain, backed by an in-memory H2 database in development.
+A small CRM backend built with Spring Boot — JWT authentication, BCrypt password hashing and an
+in-memory H2 database for development. Customer management endpoints are next on the roadmap.
+
+## How this is built
+
+This project is my hands-on study of **spec-driven development**: features are planned as written
+specifications *before* any code exists.
+
+Each feature lives under `openspec/changes/` as a proposal, a design document, and a task list, with
+its requirements written as testable `SHALL`/`MUST` statements. Code is then written to those specs.
+The `openspec/` directory is committed intentionally — it is the record of how each feature was
+reasoned about, not scaffolding.
+
+`openspec/changes/add-user-auth/` is a completed example. The workflow is driven through
+[OpenCode](https://opencode.ai) as a terminal coding agent.
 
 ## Features
 
@@ -71,7 +84,11 @@ Full request/response contracts and error examples: [`docs/auth-api.md`](docs/au
 | `USER` | Read and create/update customers; cannot delete |
 | `ADMIN` | Full access, including delete |
 
-New accounts are created with the `USER` role.
+New accounts are created with the `USER` role. The role is issued into the JWT and mapped to a
+`ROLE_<role>` authority on every authenticated request.
+
+> **Not yet enforced.** No endpoint currently requires a specific role, so `USER` and `ADMIN` have
+> identical access today. The delete restriction lands together with the customer CRUD endpoints.
 
 ## Configuration
 
