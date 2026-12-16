@@ -147,7 +147,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void smokeEndpointAcceptsReturnedToken() throws Exception {
+    void protectedCustomerEndpointAcceptsReturnedToken() throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerBody(uniqueEmail("smoke"), "password123")))
@@ -156,10 +156,10 @@ class AuthControllerTest {
 
         String token = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
 
-        mockMvc.perform(get("/api/customers/ping")
+        mockMvc.perform(get("/api/customers")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ok"));
+                .andExpect(jsonPath("$.content").isArray());
     }
 
     private void register(String email, String password) throws Exception {
