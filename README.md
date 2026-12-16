@@ -22,7 +22,7 @@ reasoned about, not scaffolding.
 - **BCrypt password hashing** — only hashes are persisted, never plaintext
 - **Bean Validation** on all request DTOs with field-level error messages
 - **RFC 9457 problem details** for every error response (`application/problem+json`)
-- **Role model** (`USER`, `ADMIN`) carried as a token claim
+- **Role model** (`USER`, `ADMIN`) carried as a token claim, inspectable with `GET /api/auth/me`
 - **Shared customer book** — company records with optional email, phone, status, and notes
 - **Search and pagination** — one term over name, email, or phone, plus a status filter, 15 per page (max 100)
 - **Role-gated deletion** — `ADMIN` only; `USER` receives `403`
@@ -57,12 +57,15 @@ mvnw.cmd spring-boot:run
 
 The app starts on `http://localhost:8080` with the `dev` profile active by default.
 
-Register a user, then create and list customers with the returned token:
+Register a user, check the role your token carries, then create and list customers:
 
 ```bash
 curl -s -X POST http://localhost:8080/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{"email":"jane@example.com","password":"password123"}'
+
+curl -s http://localhost:8080/api/auth/me \
+  -H "Authorization: Bearer <accessToken>"
 
 curl -s -X POST http://localhost:8080/api/customers \
   -H "Authorization: Bearer <accessToken>" \
@@ -75,12 +78,14 @@ curl -s "http://localhost:8080/api/customers?q=acme&page=0&size=15" \
 
 ## API
 
-All endpoints except `/api/auth/**` require an `Authorization: Bearer <token>` header.
+Only `POST /api/auth/register` and `POST /api/auth/login` are public. Every other endpoint
+requires an `Authorization: Bearer <token>` header.
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | Public | Create an account, returns a token |
 | `POST` | `/api/auth/login` | Public | Exchange credentials for a token |
+| `GET` | `/api/auth/me` | Authenticated | Show the caller's id, email, and role from the token |
 | `POST` | `/api/customers` | Authenticated | Create a customer |
 | `GET` | `/api/customers` | Authenticated | List and search customers (paged) |
 | `GET` | `/api/customers/{id}` | Authenticated | Read a customer |
@@ -98,7 +103,9 @@ Full request/response contracts and error examples: [`docs/auth-api.md`](docs/au
 | `ADMIN` | Full access, including delete |
 
 New accounts are created with the `USER` role. The role is issued into the JWT and mapped to a
-`ROLE_<role>` authority on every authenticated request.
+`ROLE_<role>` authority on every authenticated request. `GET /api/auth/me` reports the role carried
+by the presented token, so after changing a user's stored role, log in again to get a token with the
+new role.
 
 Customer deletion is enforced with `@PreAuthorize("hasRole('ADMIN')")` on the service layer:
 `USER` receives `403 Forbidden` on `DELETE /api/customers/{id}`; `ADMIN` can delete.
@@ -154,7 +161,7 @@ mvnw.cmd clean package
 
 ```
 src/main/java/com/example/ClientPulse/
-├── auth/       # Registration, login, token response DTOs
+├── auth/       # Registration, login, current-account endpoint, response DTOs
 ├── customer/   # Customer entity, repository, service, CRUD endpoints
 ├── security/   # JWT filter, token service, security config, JSON 401/403 handlers
 ├── user/       # User entity, Role enum, repository

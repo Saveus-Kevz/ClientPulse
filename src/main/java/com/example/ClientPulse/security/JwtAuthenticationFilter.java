@@ -15,6 +15,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Reads a bearer token from the request, validates it, and populates the
@@ -24,7 +25,9 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
-    private static final String AUTH_PATH_PREFIX = "/api/auth/";
+    private static final String POST = "POST";
+    private static final Set<String> PUBLIC_AUTH_PATHS =
+            Set.of("/api/auth/register", "/api/auth/login");
 
     private final JwtService jwtService;
 
@@ -35,7 +38,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getServletPath();
-        return path != null && path.startsWith(AUTH_PATH_PREFIX);
+        return path != null
+                && PUBLIC_AUTH_PATHS.contains(path)
+                && POST.equals(request.getMethod());
     }
 
     @Override
