@@ -250,7 +250,8 @@ UPDATE users SET role = 'ADMIN' WHERE email = 'jane@example.com';
 ```
 
 Then log in again. The old token still carries the `USER` role; the new token
-carries `ADMIN`.
+carries `ADMIN`. `GET /api/auth/me` reports the role of the token you send it,
+so it confirms which of the two you are holding.
 
 ## Retired ping endpoint
 

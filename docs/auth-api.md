@@ -82,10 +82,38 @@ curl -i -X POST http://localhost:8080/api/auth/login \
 
 Expected: `200 OK` and an `AuthResponse` body.
 
+## Current account
+
+`GET /api/auth/me` returns the identity and role carried by the token used for
+the request.
+
+```bash
+curl -i http://localhost:8080/api/auth/me \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Expected: `200 OK`:
+
+```json
+{
+  "id": "4f3c2a7e-0d1b-4a9c-9f6e-2b8d1c5a7e90",
+  "email": "jane@example.com",
+  "role": "USER"
+}
+```
+
+- A missing, malformed, expired, or tampered token returns `401 Unauthorized`.
+- The role comes from the presented token, not from the database. If an
+  account's stored role changes (for example promoted to `ADMIN` in the H2
+  console), `/api/auth/me` keeps reporting the old role for the old token until
+  the user logs in again. This mirrors what the token is actually allowed to do.
+
 ## Using the token
 
-Send the token on protected endpoints as `Authorization: Bearer <accessToken>`.
-The customer API is documented in [`customer-api.md`](customer-api.md).
+Only `POST /api/auth/register` and `POST /api/auth/login` are public. Every
+other endpoint, including `GET /api/auth/me`, requires
+`Authorization: Bearer <accessToken>`. The customer API is documented in
+[`customer-api.md`](customer-api.md).
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
