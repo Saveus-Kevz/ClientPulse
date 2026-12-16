@@ -82,10 +82,10 @@ curl -i -X POST http://localhost:8080/api/auth/login \
 
 Expected: `200 OK` and an `AuthResponse` body.
 
-## Protected smoke endpoint
+## Using the token
 
-`GET /api/customers/ping` requires a bearer token and echoes the authenticated
-identity.
+Send the token on protected endpoints as `Authorization: Bearer <accessToken>`.
+The customer API is documented in [`customer-api.md`](customer-api.md).
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
@@ -93,22 +93,9 @@ TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
   -d '{"email":"jane@example.com","password":"password123"}' \
   | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')
 
-curl -i http://localhost:8080/api/customers/ping \
+curl -i http://localhost:8080/api/customers \
   -H "Authorization: Bearer $TOKEN"
 ```
-
-Expected: `200 OK`:
-
-```json
-{
-  "status": "ok",
-  "userId": "4f3c2a7e-0d1b-4a9c-9f6e-2b8d1c5a7e90",
-  "email": "jane@example.com",
-  "role": "USER"
-}
-```
-
-Without the header the same request returns `401 Unauthorized`.
 
 ## Errors
 
@@ -182,7 +169,7 @@ Protected endpoints return:
   "title": "Unauthorized",
   "status": 401,
   "detail": "Authentication required",
-  "instance": "/api/customers/ping"
+  "instance": "/api/customers"
 }
 ```
 
