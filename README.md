@@ -13,7 +13,7 @@ its requirements written as testable `SHALL`/`MUST` statements. Code is then wri
 The `openspec/` directory is committed intentionally — it is the record of how each feature was
 reasoned about, not scaffolding.
 
-`openspec/changes/add-user-auth/` is a completed example. The workflow is driven through
+`openspec/changes/archive/2026-12-16-add-user-auth/` is a completed example. The workflow is driven through
 [OpenCode](https://opencode.ai) as a terminal coding agent.
 
 ## Features
