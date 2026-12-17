@@ -1,7 +1,8 @@
 # ClientPulse
 
 A small CRM backend built with Spring Boot — JWT authentication, BCrypt password hashing,
-paginated customer management and an in-memory H2 database for development.
+paginated customer management, an in-memory H2 database for development and a PostgreSQL
+runtime profile with Flyway migrations.
 
 ## How this is built
 
@@ -26,7 +27,8 @@ reasoned about, not scaffolding.
 - **Shared customer book** — company records with optional email, phone, status, and notes
 - **Search and pagination** — one term over name, email, or phone, plus a status filter, 15 per page (max 100)
 - **Role-gated deletion** — `ADMIN` only; `USER` receives `403`
-- **H2 in-memory database** for dev, with the H2 console enabled
+- **Zero-setup H2 for dev and test** — in-memory database with the H2 console enabled
+- **PostgreSQL runtime profile** — Flyway-managed schema migrations with Hibernate schema validation
 - **JUnit test suite** covering auth, JWT handling, security config, customer CRUD and persistence
 
 ## Tech stack
@@ -36,7 +38,7 @@ reasoned about, not scaffolding.
 | Language | Java 17 |
 | Framework | Spring Boot 4.2.0 (Web MVC, Security, Data JPA, Validation) |
 | Auth | JJWT 0.12.6 |
-| Database | H2 (in-memory) |
+| Database | H2 (in-memory) for dev/test; PostgreSQL with Flyway for the `postgres` profile |
 | Boilerplate | Lombok |
 | Build | Maven (wrapper included) |
 
@@ -55,7 +57,9 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-The app starts on `http://localhost:8080` with the `dev` profile active by default.
+The app starts on `http://localhost:8080` with the `dev` profile active by default (in-memory H2,
+data resets on restart). To run against PostgreSQL instead, use the `postgres` profile — see
+[PostgreSQL](#postgresql).
 
 Register a user, check the role your token carries, then create and list customers:
 
@@ -117,8 +121,11 @@ Configuration lives in `src/main/resources`. The `dev` profile is the default.
 | Property | Default | Notes |
 | --- | --- | --- |
 | `server.port` | `8080` | |
-| `app.jwt.secret` | `${JWT_SECRET:}` | Must be at least 32 characters for HS256. Dev profile falls back to a development-only key; **production must set `JWT_SECRET`**. |
+| `app.jwt.secret` | `${JWT_SECRET:}` | Must be at least 32 characters for HS256. Dev profile falls back to a development-only key; **production and the `postgres` profile must set `JWT_SECRET`**. |
 | `app.jwt.expiration` | `PT1H` | ISO-8601 duration |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/clientpulse` | `postgres` profile only |
+| `DB_USERNAME` | `postgres` | `postgres` profile only |
+| `DB_PASSWORD` | *(required, no default)* | `postgres` profile only; supply via the environment |
 
 Override the signing key without touching any files:
 
@@ -138,6 +145,27 @@ Available at `http://localhost:8080/h2-console`:
 - User: `sa`
 - Password: *(blank)*
 
+## PostgreSQL
+
+The `postgres` profile stores data in PostgreSQL and manages the schema with Flyway
+(`src/main/resources/db/postgres/V1__init.sql`), with Hibernate set to validate rather than alter
+the schema. The `dev` and `test` profiles are unchanged and keep using H2.
+
+```powershell
+$env:DB_PASSWORD="your-postgres-password"
+$env:JWT_SECRET="your-32-character-or-longer-secret"
+mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=postgres"
+```
+
+```bash
+# macOS / Linux
+DB_PASSWORD="your-postgres-password" JWT_SECRET="your-32-character-or-longer-secret" \
+  ./mvnw spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+
+Setup, environment variable defaults, verifying `flyway_schema_history`, troubleshooting and
+schema-change notes are in [`docs/postgres.md`](docs/postgres.md).
+
 ## Testing
 
 ```bash
@@ -149,7 +177,8 @@ mvnw.cmd test
 ```
 
 Tests run against an isolated in-memory database (`src/test/resources/application-test.properties`)
-and use their own signing key, so they never touch dev data or configuration.
+and use their own signing key, so they never touch dev data or configuration. The suite does not
+require PostgreSQL, and Flyway migrations do not run under the `test` profile.
 
 Build a runnable jar:
 
@@ -162,10 +191,16 @@ mvnw.cmd clean package
 ```
 src/main/java/com/example/ClientPulse/
 ├── auth/       # Registration, login, current-account endpoint, response DTOs
+├── config/     # Flyway profile wiring (migrations only under postgres)
 ├── customer/   # Customer entity, repository, service, CRUD endpoints
 ├── security/   # JWT filter, token service, security config, JSON 401/403 handlers
 ├── user/       # User entity, Role enum, repository
 └── common/     # Global exception handler and domain exceptions
+src/main/resources/
+├── application.properties
+├── application-dev.properties
+├── application-postgres.properties   # postgres profile
+└── db/postgres/V1__init.sql          # Flyway baseline schema
 ```
 
 Conventions: constructor injection, records for all DTOs, Lombok on entities, DTOs at every API
