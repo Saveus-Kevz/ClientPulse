@@ -21,11 +21,11 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
      */
     @Query("""
             select c from Customer c
-            where (:status is null or c.status = :status)
-              and (:q is null or
-                   lower(c.name) like lower(concat('%', :q, '%')) escape '!' or
-                   lower(c.email) like lower(concat('%', :q, '%')) escape '!' or
-                   lower(c.phone) like lower(concat('%', :q, '%')) escape '!')
+            where (cast(:status as string) is null or c.status = :status)
+              and (cast(:q as string) is null or
+                   lower(c.name) like lower(cast(concat('%', :q, '%') as string)) escape '!' or
+                   lower(c.email) like lower(cast(concat('%', :q, '%') as string)) escape '!' or
+                   lower(c.phone) like lower(cast(concat('%', :q, '%') as string)) escape '!')
             """)
     Page<Customer> search(@Param("q") String q,
                           @Param("status") CustomerStatus status,
