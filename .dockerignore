@@ -1,0 +1,10 @@
+target/
+.git/
+.idea/
+.vscode/
+openspec/
+docs/
+*.md
+HELP.md
+.env
+*.iml

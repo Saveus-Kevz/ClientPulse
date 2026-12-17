@@ -29,6 +29,7 @@ reasoned about, not scaffolding.
 - **Role-gated deletion** — `ADMIN` only; `USER` receives `403`
 - **Zero-setup H2 for dev and test** — in-memory database with the H2 console enabled
 - **PostgreSQL runtime profile** — Flyway-managed schema migrations with Hibernate schema validation
+- **Docker Compose stack** — one command starts the API and PostgreSQL with a persistent named volume
 - **JUnit test suite** covering auth, JWT handling, security config, customer CRUD and persistence
 
 ## Tech stack
@@ -40,12 +41,13 @@ reasoned about, not scaffolding.
 | Auth | JJWT 0.12.6 |
 | Database | H2 (in-memory) for dev/test; PostgreSQL with Flyway for the `postgres` profile |
 | Boilerplate | Lombok |
-| Build | Maven (wrapper included) |
+| Build | Maven (wrapper included); Docker Compose for containers |
 
 ## Requirements
 
 - JDK 17 or newer
 - No Maven installation required — use the included wrapper (`mvnw` / `mvnw.cmd`)
+- Optional for containers: Docker Desktop with Compose v2 — see [Docker](#docker)
 
 ## Quick start
 
@@ -165,6 +167,19 @@ DB_PASSWORD="your-postgres-password" JWT_SECRET="your-32-character-or-longer-sec
 
 Setup, environment variable defaults, verifying `flyway_schema_history`, troubleshooting and
 schema-change notes are in [`docs/postgres.md`](docs/postgres.md).
+
+## Docker
+
+The API and PostgreSQL can run together with Docker Compose. Copy `.env.example` to `.env`, set
+`DB_PASSWORD` and `JWT_SECRET`, then:
+
+```bash
+docker compose up --build -d
+```
+
+The API is served on `http://localhost:8080` and PostgreSQL is exposed on `localhost:5433`. Data is
+kept in a named volume; `docker compose down -v` resets it. See [`docs/docker.md`](docs/docker.md)
+for prerequisites, the environment variable table, persistence checks, and troubleshooting.
 
 ## Testing
 
