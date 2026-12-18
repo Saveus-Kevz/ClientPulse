@@ -74,7 +74,7 @@ The system SHALL issue JWTs signed with HS256 using `app.jwt.secret` and a confi
 
 ### Requirement: Bearer token protection
 
-All API endpoints except `POST /api/auth/register` and `POST /api/auth/login` SHALL require a valid `Authorization: Bearer <token>` header. The system MUST be stateless and MUST reject requests with missing, malformed, expired, or tampered tokens with `401 Unauthorized` before any controller runs.
+All API endpoints except `POST /api/auth/register`, `POST /api/auth/login`, and the OpenAPI/Swagger UI documentation paths (`/v3/api-docs/**`, `/swagger-ui/**`, `/swagger-ui.html`) SHALL require a valid `Authorization: Bearer <token>` header. The system MUST be stateless and MUST reject requests with missing, malformed, expired, or tampered tokens with `401 Unauthorized` before any controller runs.
 
 #### Scenario: Protected endpoint without token
 
@@ -95,6 +95,11 @@ All API endpoints except `POST /api/auth/register` and `POST /api/auth/login` SH
 
 - **WHEN** a request to `POST /api/auth/register` or `POST /api/auth/login` is made without a token
 - **THEN** the system processes it without requiring authentication
+
+#### Scenario: Documentation paths stay public
+
+- **WHEN** a request to `/v3/api-docs` or `/swagger-ui/index.html` is made without a token
+- **THEN** the system serves the OpenAPI document or the UI without requiring authentication
 
 #### Scenario: Other auth-prefixed endpoints are protected
 
