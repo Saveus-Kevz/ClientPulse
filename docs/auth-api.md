@@ -110,10 +110,14 @@ Expected: `200 OK`:
 
 ## Using the token
 
-Only `POST /api/auth/register` and `POST /api/auth/login` are public. Every
-other endpoint, including `GET /api/auth/me`, requires
-`Authorization: Bearer <accessToken>`. The customer API is documented in
-[`customer-api.md`](customer-api.md).
+Only `POST /api/auth/register` and `POST /api/auth/login` are public API
+endpoints. Every other API endpoint, including `GET /api/auth/me`, requires
+`Authorization: Bearer <accessToken>`. The generated documentation paths
+(`/v3/api-docs/**`, `/swagger-ui/**`, and `/swagger-ui.html`) are also public:
+use [Swagger UI](http://localhost:8080/swagger-ui/index.html) for the
+interactive contract or the generated OpenAPI document at
+[`/v3/api-docs`](http://localhost:8080/v3/api-docs). The customer API is
+documented in [`customer-api.md`](customer-api.md).
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \

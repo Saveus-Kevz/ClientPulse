@@ -8,6 +8,11 @@ Every endpoint in this document requires a bearer token:
 Authorization: Bearer <accessToken>
 ```
 
+Use [Swagger UI](http://localhost:8080/swagger-ui/index.html) for an interactive
+version generated from [`/v3/api-docs`](http://localhost:8080/v3/api-docs); both
+documentation paths are public, while every customer operation below still
+requires a token.
+
 The customer book is shared: every authenticated user sees the same records. The
 `USER` role can list, read, create, and replace customers. Only `ADMIN` can delete.
 

@@ -84,8 +84,9 @@ curl -s "http://localhost:8080/api/customers?q=acme&page=0&size=15" \
 
 ## API
 
-Only `POST /api/auth/register` and `POST /api/auth/login` are public. Every other endpoint
-requires an `Authorization: Bearer <token>` header.
+Only `POST /api/auth/register` and `POST /api/auth/login` are public API endpoints. Every other
+API endpoint requires an `Authorization: Bearer <token>` header. The generated documentation
+paths (`/v3/api-docs/**`, `/swagger-ui/**`, and the `/swagger-ui.html` redirect) are also public.
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
@@ -100,6 +101,15 @@ requires an `Authorization: Bearer <token>` header.
 
 Full request/response contracts and error examples: [`docs/auth-api.md`](docs/auth-api.md) and
 [`docs/customer-api.md`](docs/customer-api.md).
+
+### API documentation
+
+The generated OpenAPI 3 document is served at
+[`http://localhost:8080/v3/api-docs`](http://localhost:8080/v3/api-docs), and interactive
+[Swagger UI](http://localhost:8080/swagger-ui/index.html) is at
+`/swagger-ui/index.html` (`/swagger-ui.html` redirects there). Both are reachable without a token.
+Register or log in, copy the `accessToken`, then use Swagger UI's **Authorize** button to try
+protected customer and `/api/auth/me` operations.
 
 ### Roles
 

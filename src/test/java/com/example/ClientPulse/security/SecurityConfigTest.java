@@ -78,6 +78,26 @@ class SecurityConfigTest {
     }
 
     @Test
+    void documentationPathsAreReachableWithoutToken() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/swagger-ui.html"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    void customerEndpointStillRequiresToken() throws Exception {
+        mockMvc.perform(get("/api/customers"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401));
+    }
+
+    @Test
     void nonPostRequestsToPublicAuthPathsRequireToken() throws Exception {
         mockMvc.perform(get("/api/auth/login"))
                 .andExpect(status().isUnauthorized())
