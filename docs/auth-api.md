@@ -82,18 +82,13 @@ curl -i -X POST http://localhost:8080/api/auth/login \
 
 Expected: `200 OK` and an `AuthResponse` body.
 
-## Protected smoke endpoint
+## Current account
 
-`GET /api/customers/ping` requires a bearer token and echoes the authenticated
-identity.
+`GET /api/auth/me` returns the identity and role carried by the token used for
+the request.
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"jane@example.com","password":"password123"}' \
-  | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')
-
-curl -i http://localhost:8080/api/customers/ping \
+curl -i http://localhost:8080/api/auth/me \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -101,14 +96,38 @@ Expected: `200 OK`:
 
 ```json
 {
-  "status": "ok",
-  "userId": "4f3c2a7e-0d1b-4a9c-9f6e-2b8d1c5a7e90",
+  "id": "4f3c2a7e-0d1b-4a9c-9f6e-2b8d1c5a7e90",
   "email": "jane@example.com",
   "role": "USER"
 }
 ```
 
-Without the header the same request returns `401 Unauthorized`.
+- A missing, malformed, expired, or tampered token returns `401 Unauthorized`.
+- The role comes from the presented token, not from the database. If an
+  account's stored role changes (for example promoted to `ADMIN` in the H2
+  console), `/api/auth/me` keeps reporting the old role for the old token until
+  the user logs in again. This mirrors what the token is actually allowed to do.
+
+## Using the token
+
+Only `POST /api/auth/register` and `POST /api/auth/login` are public API
+endpoints. Every other API endpoint, including `GET /api/auth/me`, requires
+`Authorization: Bearer <accessToken>`. The generated documentation paths
+(`/v3/api-docs/**`, `/swagger-ui/**`, and `/swagger-ui.html`) are also public:
+use [Swagger UI](http://localhost:8080/swagger-ui/index.html) for the
+interactive contract or the generated OpenAPI document at
+[`/v3/api-docs`](http://localhost:8080/v3/api-docs). The customer API is
+documented in [`customer-api.md`](customer-api.md).
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"jane@example.com","password":"password123"}' \
+  | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')
+
+curl -i http://localhost:8080/api/customers \
+  -H "Authorization: Bearer $TOKEN"
+```
 
 ## Errors
 
@@ -182,7 +201,7 @@ Protected endpoints return:
   "title": "Unauthorized",
   "status": 401,
   "detail": "Authentication required",
-  "instance": "/api/customers/ping"
+  "instance": "/api/customers"
 }
 ```
 

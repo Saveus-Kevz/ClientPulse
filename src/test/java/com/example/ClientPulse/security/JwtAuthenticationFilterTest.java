@@ -33,7 +33,7 @@ class JwtAuthenticationFilterTest {
     void populatesPrincipalAndAuthorityFromValidToken() throws Exception {
         UUID userId = UUID.randomUUID();
         String token = jwtService.generateToken(userId, "jane@example.com", Role.ADMIN);
-        MockHttpServletRequest request = requestFor("GET", "/api/customers/ping");
+        MockHttpServletRequest request = requestFor("GET", "/api/customers");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         MockFilterChain chain = new MockFilterChain();
 
@@ -57,7 +57,7 @@ class JwtAuthenticationFilterTest {
     void leavesRequestUnauthenticatedWhenTokenMissing() throws Exception {
         MockFilterChain chain = new MockFilterChain();
 
-        filter.doFilter(requestFor("GET", "/api/customers/ping"), new MockHttpServletResponse(), chain);
+        filter.doFilter(requestFor("GET", "/api/customers"), new MockHttpServletResponse(), chain);
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
         assertThat(chain.getRequest()).isNotNull();
@@ -65,7 +65,7 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void leavesRequestUnauthenticatedWhenTokenMalformed() throws Exception {
-        MockHttpServletRequest request = requestFor("GET", "/api/customers/ping");
+        MockHttpServletRequest request = requestFor("GET", "/api/customers");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt");
         MockFilterChain chain = new MockFilterChain();
 
@@ -80,7 +80,7 @@ class JwtAuthenticationFilterTest {
         JwtService expiredIssuer = new JwtService(SECRET, Duration.ofSeconds(-1));
         String expiredToken =
                 expiredIssuer.generateToken(UUID.randomUUID(), "jane@example.com", Role.USER);
-        MockHttpServletRequest request = requestFor("GET", "/api/customers/ping");
+        MockHttpServletRequest request = requestFor("GET", "/api/customers");
         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken);
         MockFilterChain chain = new MockFilterChain();
 
@@ -92,14 +92,50 @@ class JwtAuthenticationFilterTest {
 
     @Test
     void skipsPublicAuthPaths() throws Exception {
-        MockHttpServletRequest request = requestFor("POST", "/api/auth/login");
-        request.setServletPath("/api/auth/login");
-        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt");
+        for (String path : new String[] {"/api/auth/register", "/api/auth/login"}) {
+            MockHttpServletRequest request = requestFor("POST", path);
+            request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt");
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+            assertThat(chain.getRequest()).isSameAs(request);
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void authenticatesCurrentAccountPathFromValidToken() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = jwtService.generateToken(userId, "jane@example.com", Role.USER);
+        MockHttpServletRequest request = requestFor("GET", "/api/auth/me");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
         MockFilterChain chain = new MockFilterChain();
 
         filter.doFilter(request, new MockHttpServletResponse(), chain);
 
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertThat(authentication).isNotNull();
+        AuthenticatedUser principal = (AuthenticatedUser) authentication.getPrincipal();
+        assertThat(principal.id()).isEqualTo(userId);
+        assertThat(principal.role()).isEqualTo(Role.USER);
+        assertThat(chain.getRequest()).isSameAs(request);
+    }
+
+    @Test
+    void doesNotSkipPublicAuthPathForNonPostRequest() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = jwtService.generateToken(userId, "jane@example.com", Role.USER);
+        MockHttpServletRequest request = requestFor("GET", "/api/auth/login");
+        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertThat(authentication).isNotNull();
+        assertThat(((AuthenticatedUser) authentication.getPrincipal()).id()).isEqualTo(userId);
         assertThat(chain.getRequest()).isSameAs(request);
     }
 

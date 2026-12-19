@@ -1,5 +1,7 @@
 package com.example.ClientPulse.auth;
 
+import com.example.ClientPulse.security.JwtService;
+import com.example.ClientPulse.user.Role;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,9 @@ class AuthControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
 
     @Test
     void registerReturns201WithTokenAndNoCredentialFields() throws Exception {
@@ -147,7 +152,7 @@ class AuthControllerTest {
     }
 
     @Test
-    void smokeEndpointAcceptsReturnedToken() throws Exception {
+    void protectedCustomerEndpointAcceptsReturnedToken() throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(registerBody(uniqueEmail("smoke"), "password123")))
@@ -156,10 +161,101 @@ class AuthControllerTest {
 
         String token = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
 
-        mockMvc.perform(get("/api/customers/ping")
+        mockMvc.perform(get("/api/customers")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ok"));
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
+    void meReturnsIdentityFromPresentedToken() throws Exception {
+        String email = uniqueEmail("me");
+        String password = "password123";
+        MvcResult registered = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody(email, password)))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        String responseBody = registered.getResponse().getContentAsString();
+        String token = JsonPath.read(responseBody, "$.accessToken");
+        String id = JsonPath.read(responseBody, "$.user.id");
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.email").value(email))
+                .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andExpect(content().string(not(containsString(password))));
+    }
+
+    @Test
+    void meWithoutTokenReturns401ProblemWithoutIdentity() throws Exception {
+        mockMvc.perform(get("/api/auth/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.title").value("Unauthorized"))
+                .andExpect(jsonPath("$.detail").value("Authentication required"))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.role").doesNotExist());
+    }
+
+    @Test
+    void meWithMalformedOrTamperedTokenReturns401() throws Exception {
+        mockMvc.perform(get("/api/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.id").doesNotExist());
+
+        String valid = jwtService.generateToken(
+                UUID.randomUUID(), uniqueEmail("tampered"), Role.USER);
+        int signatureStart = valid.lastIndexOf('.') + 1;
+        char original = valid.charAt(signatureStart);
+        char replacement = original == 'A' ? 'B' : 'A';
+        String tampered = valid.substring(0, signatureStart) + replacement
+                + valid.substring(signatureStart + 1);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tampered))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.id").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void meReportsRoleFromTokenNotStoredAccount() throws Exception {
+        String email = uniqueEmail("role");
+        MvcResult registered = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody(email, "password123")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String id = JsonPath.read(registered.getResponse().getContentAsString(), "$.user.id");
+        UUID userId = UUID.fromString(id);
+
+        String userToken = jwtService.generateToken(userId, email, Role.USER);
+        String adminToken = jwtService.generateToken(userId, email, Role.ADMIN);
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.role").value("USER"));
+
+        mockMvc.perform(get("/api/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.email").value(email))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
     }
 
     private void register(String email, String password) throws Exception {
